@@ -20,8 +20,8 @@
  *   3. asks the registry with `npm view` for the versions newer than the installed one and takes
  *      the highest that is not above the dist-tag latest, no prerelease, and whose engines.node and
  *      node-red.version accept this addon's Node.js and Node-RED
- *   4. installs them in one npm run, in var/ with the arguments Node-RED's palette uses (and the
- *      npm cache the loader exported, etc/npmrc otherwise)
+ *   4. installs them in one npm run, in var/ with the arguments Node-RED's palette uses except
+ *      --engine-strict (and the npm cache the loader exported, etc/npmrc otherwise)
  *   5. when something was installed and Node-RED runs: writes var/restart_once and sends Node-RED
  *      SIGINT - the loader starts it again, once, without counting a crash
  *
@@ -44,8 +44,12 @@ const SCRIPT_NAME = 'update-redmatic-nodes.js';
 const PACKAGES = ['redmatic-homekit', 'redmatic-matter'];
 const MAX_ATTEMPTS = 3;
 
-// palette install arguments of Node-RED (@node-red/registry/lib/installer.js)
-const INSTALL_ARGS = ['--no-audit', '--no-update-notifier', '--no-fund', '--save', '--save-prefix=~', '--omit=dev', '--engine-strict'];
+// palette install arguments of Node-RED (@node-red/registry/lib/installer.js), without its
+// --engine-strict: npm then checks the engines field of every package in var/, not only of what it
+// installs, and one node of the user's that names an older Node.js range (">=12 <25", say) fails the
+// whole run with EBADENGINE (forum, 2026-11-29). pickVersion() already takes only a version whose
+// engines.node accepts this Node.js; for the rest of the tree npm warns, as it does without the flag.
+const INSTALL_ARGS = ['--no-audit', '--no-update-notifier', '--no-fund', '--save', '--save-prefix=~', '--omit=dev'];
 
 const VIEW_TIMEOUT_MS = 60 * 1000;
 const VIEW_TRIES = 3;
@@ -191,9 +195,23 @@ function pickVersion(candidates, {installed, nodeVersion, redVersion, semver}) {
 /** The last lines of npm's output that say something, for the log and the settings page. */
 function errorText(err) {
     const text = [err && err.stderr, err && err.stdout, err && err.message].filter(Boolean).join('\n');
-    // npm's "syscall connect" and "errno ..." lines repeat the code; the line after them names the request
-    const lines = text.split('\n').map(l => l.trim()).filter(l => /^npm (error|ERR!)/.test(l) &&
-        !/complete log of this run/.test(l) && !/^npm (error|ERR!) (syscall|errno) /.test(l));
+    // npm's "syscall connect" and "errno ..." lines repeat the code; the line after them names the request.
+    // EBADENGINE: "engine Unsupported engine" says nothing, and the package that failed is named
+    // twice ("engine Not compatible ...: x@1.0.0", then "notsup" with the same text) - kept once, so
+    // the package and its range come right after the code
+    const seen = new Set();
+    const lines = text.split('\n').map(l => l.trim()).filter(l => {
+        if (!/^npm (error|ERR!)/.test(l) || /complete log of this run/.test(l) ||
+            /^npm (error|ERR!) (syscall|errno) /.test(l) || /^npm (error|ERR!) engine Unsupported engine$/.test(l)) {
+            return false;
+        }
+        const key = l.replace(/^npm (error|ERR!) (engine|notsup) /, '');
+        if (seen.has(key)) {
+            return false;
+        }
+        seen.add(key);
+        return true;
+    });
     const picked = lines.length > 0 ? lines.slice(0, 3).join('; ') : String((err && err.message) || err).split('\n')[0];
     return picked.slice(0, 300);
 }

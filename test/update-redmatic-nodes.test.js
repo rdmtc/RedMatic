@@ -209,6 +209,28 @@ test('errorText: npm\'s own error lines, short', () => {
     assert.ok(errorText(new Error('x'.repeat(1000))).length <= 300);
 });
 
+test('errorText: EBADENGINE names the package and its range right after the code', () => {
+    // npm 11.21.3's output, Node.js 26.13.1, a node in var/ that declares ">=12 <25"
+    const err = new Error('Command failed: node npm-cli.js install');
+    err.stderr = [
+        'npm error code EBADENGINE',
+        'npm error engine Unsupported engine',
+        'npm error engine Not compatible with your version of node/npm: node-red-contrib-old@1.0.0',
+        'npm error notsup Not compatible with your version of node/npm: node-red-contrib-old@1.0.0',
+        'npm error notsup Required: {"node":">=12 <25"}',
+        'npm error notsup Actual:   {"node":"v26.13.1","npm":"11.21.3"}',
+        'npm error A complete log of this run can be found in: /x.log'
+    ].join('\n');
+    assert.strictEqual(errorText(err), 'npm error code EBADENGINE; npm error engine Not compatible with your version of node/npm: node-red-contrib-old@1.0.0; npm error notsup Required: {"node":">=12 <25"}');
+});
+
+test('INSTALL_ARGS: no --engine-strict - one node in var/ with an older engines range must not stop the update', () => {
+    assert.ok(!INSTALL_ARGS.includes('--engine-strict'));
+    assert.ok(!INSTALL_ARGS.some(a => /engine-strict/.test(a)));
+    // the rest as Node-RED's palette
+    assert.deepStrictEqual(INSTALL_ARGS, ['--no-audit', '--no-update-notifier', '--no-fund', '--save', '--save-prefix=~', '--omit=dev']);
+});
+
 // run() with everything outside replaced: a registry that knows `registry[name]` (npm view's JSON
 // text, or an Error to reject with - an array plays one answer per call), an npm install that
 // installs what it is asked for unless `installFails`, and a Node-RED that runs unless `nodeRed` is false.
