@@ -122,6 +122,24 @@ if (process.env.npm_config_cache && process.env.npm_config_cache.startsWith('/tm
     }
 }
 
+// Node-RED's palette runs npm with --engine-strict. npm then checks the engines field of every package
+// in var/, not only of the one it installs: a single node of the user's that names an older Node.js
+// range (">=12 <25", say) makes every install and update in the palette fail with EBADENGINE. The
+// preInstall hook drops that one flag, all other arguments stay; npm warns about such a package, as it
+// does without the flag. A Node-RED without the hooks keeps the flag, with a log line.
+try {
+    const {hooks} = require(require.resolve('@node-red/util', {paths: ['/usr/local/addons/redmatic/lib/node_modules/node-red']}));
+    if (!hooks.has('preInstall.redmatic')) {
+        hooks.add('preInstall.redmatic', event => {
+            if (event && Array.isArray(event.args)) {
+                event.args = event.args.filter(arg => arg !== '--engine-strict');
+            }
+        });
+    }
+} catch (err) {
+    console.warn(`[redmatic] palette installs keep npm's --engine-strict: ${err.message}`);
+}
+
 const result = Object.assign(
     defaults,
     settings,

@@ -37,6 +37,9 @@ function stub(file, exports) {
     require.cache[file] = {id: file, filename: file, loaded: true, exports};
 }
 
+// Node-RED's util as settings.js finds it: hooks that take the palette hook and do nothing else
+stub(NODE_RED_UTIL, {hooks: {has: () => false, add: () => {}}});
+
 // a fresh settings.js with `stored` as etc/settings.json; returns the export and every path written
 // `ccuAuth`: what lib/ccu-auth.js exports on the pretend box (tokenHeader only on openccu-lite)
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -185,4 +188,42 @@ test('a RAM npm cache gets emptied after npm runs, the storage leaves exec alone
     delete process.env.npm_config_cache;
     loadWith(t, {});
     assert.strictEqual(wrapped.length, 1);
+});
+
+// The palette's npm --engine-strict fails every install once one package in var/ names an older
+// Node.js range (EBADENGINE, forum 2026-11-29): a preInstall hook drops that flag and nothing else.
+// Tested against Node-RED's real hooks module: the installer reads triggerPayload.args after the hook.
+test('the palette\'s preInstall hook drops --engine-strict and keeps every other argument', async t => {
+    // by its path: the bare name is the stub's
+    const {hooks} = require(path.join(__dirname, '..', 'node_modules', '@node-red', 'util'));
+    hooks.clear();
+    t.after(() => hooks.clear());
+    stub(NODE_RED_UTIL, {hooks});
+    loadWith(t, {});
+    loadWith(t, {});
+    assert.ok(hooks.has('preInstall.redmatic'));
+    // as @node-red/registry/lib/installer.js builds it (Node-RED 5.0)
+    const payload = {
+        module: 'redmatic-homekit', version: '4.2.1', dir: '/usr/local/addons/redmatic/var', isUpgrade: true,
+        args: ['--no-audit', '--no-update-notifier', '--no-fund', '--save', '--save-prefix=~', '--omit=dev', '--engine-strict']
+    };
+    const result = await hooks.trigger('preInstall', payload);
+    assert.notStrictEqual(result, false, 'the install goes ahead');
+    assert.deepStrictEqual(payload.args, ['--no-audit', '--no-update-notifier', '--no-fund', '--save', '--save-prefix=~', '--omit=dev']);
+    // loaded twice, registered once: a second hook would not change the result, but a label twice throws
+    payload.args = ['--engine-strict', '--x'];
+    await hooks.trigger('preInstall', payload);
+    assert.deepStrictEqual(payload.args, ['--x']);
+    // no args (another hook removed them): left alone
+    const none = {module: 'x'};
+    await hooks.trigger('preInstall', none);
+    assert.strictEqual(none.args, undefined);
+});
+
+test('a Node-RED without hooks: the start goes on, the flag stays', t => {
+    stub(NODE_RED_UTIL, {exec: {}});
+    const warn = t.mock.method(console, 'warn', () => {});
+    const {settings} = loadWith(t, {});
+    assert.ok(settings);
+    assert.match(String(warn.mock.calls.at(-1)?.arguments[0]), /keep npm's --engine-strict/);
 });
