@@ -1,3 +1,26 @@
+### RedMatic 10.3.1
+
+Die automatische Aktualisierung von RedMatic-HomeKit und RedMatic-Matter
+nach einem RedMatic-Update und die Installation über die Palette scheitern
+nicht mehr an einem einzelnen älteren Node.
+
+- **RedMatic-HomeKit und RedMatic-Matter wurden auf manchen Systemen nach
+  einem RedMatic-Update nicht aktualisiert.** Die Einstellungsseite zeigte
+  nach drei Starts `Nach 3 Versuchen nicht aktualisiert` mit
+  `npm error code EBADENGINE`. npm prüfte dabei die unterstützten
+  Node.js-Versionen aller installierten Nodes, nicht nur der beiden zu
+  aktualisierenden, und ein einziger Node, der nur ältere Node.js-Versionen
+  angibt, ließ den ganzen Vorgang scheitern. Die installierten Versionen
+  blieben dabei unverändert und liefen weiter. Jetzt warnt npm nur noch
+  über einen solchen Node, und die Aktualisierung läuft durch. Schlägt sie
+  aus einem anderen Grund fehl, nennt die Meldung gleich hinter dem
+  Fehlercode das betroffene Paket.
+- **Die Palette scheiterte aus demselben Grund.** Node-RED ruft npm bei
+  Installationen und Updates über die Palette ebenso streng auf, so dass auf
+  einem solchen System jede Installation mit `Install failed` abbrach.
+  RedMatic schaltet diese eine Prüfung jetzt auch dort ab; alle anderen
+  Einstellungen der Palette bleiben, wie Node-RED sie setzt.
+
 ### RedMatic 10.3.0
 
 node-red-contrib-ccu 4.17.1: Ein belegter Callback-Port beendet Node-RED
