@@ -1,3 +1,27 @@
+### RedMatic 10.3.0
+
+node-red-contrib-ccu 4.17.1: Ein belegter Callback-Port beendet Node-RED
+nicht mehr, dazu die Neuerungen aus 4.17.0.
+
+- **Ein belegter Callback-Port hat Node-RED beendet.** War der
+  BINRPC-Port eines ccu-connection-Knotens schon belegt, etwa durch einen
+  zweiten Verbindungsknoten mit demselben Port (so wie ihn ein importierter
+  Flow mit einer Kopie des Verbindungsknotens mitbringt) oder durch ein
+  anderes Programm, endete Node-RED bei jedem Start mit
+  `listen EADDRINUSE`, und RedMatic ließ sich nur noch im abgesicherten
+  Modus starten. Jetzt fällt nur diese Verbindung aus: ihre Nodes zeigen
+  `port <n> in use`, das Log nennt den Port und den Verbindungsknoten, der
+  ihn belegt, und alles andere läuft weiter. Der Editor markiert einen
+  Verbindungsknoten, dessen Port schon ein anderer verwendet. Gemeldet von
+  HA_Beginner (homematic-forum).
+- **openccu-lite: neue Variablen und Programme aus dem Logic-Addon** stehen
+  sofort in den Listen der sysvar- und program-Nodes, nicht erst nach dem
+  ersten Schreiben eines Werts oder einem Neustart von Node-RED.
+- **sysvar und program: neue Standard-Topics** `hm/status/sysvar/${Name}`
+  und `hm/status/program/${Name}` (bisher `ReGaHSS/${Name}`). Sie gelten
+  für neu platzierte Nodes; Nodes, die schon in einem Flow stehen, behalten
+  ihr gespeichertes Topic.
+
 ### RedMatic 10.1.0
 
 RedMatic-HomeKit und RedMatic-Matter werden nach einem RedMatic-Update mit
