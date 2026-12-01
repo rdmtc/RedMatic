@@ -1,12 +1,12 @@
 {
   "name": "redmatic",
-  "version": "10.3.1",
+  "version": "10.4.0",
   "description": "Node-RED packaged as Homematic CCU addon",
   "repository": "github:rdmtc/redmatic",
   "private": true,
   "main": "none",
   "engines": {
-    "node": "26.13.1"
+    "node": "26.14.0"
   },
   "dependencies": {
     "@fortawesome/fontawesome-free": "5.15.4",
@@ -14,7 +14,7 @@
     "bootstrap": "4.6.1",
     "jquery": "3.6.0",
     "node-red": "5.0.10",
-    "node-red-contrib-ccu": "4.17.1",
+    "node-red-contrib-ccu": "4.18.0",
     "npm": "11.21.3"
   },
   "author": "Sebastian Raff <hobbyquaker@gmail.com>",
